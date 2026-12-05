@@ -1,0 +1,58 @@
+name: Scheduled LLM tasks
+
+on:
+  schedule:
+    - cron: "30 1 * * *"     # 07:30 Asia/Dhaka (01:30 UTC): daily news
+    - cron: "0 11 * * 5"     # 17:00 Asia/Dhaka (11:00 UTC) Friday: weekly review
+  workflow_dispatch:          # manual run from the Actions tab
+    inputs:
+      provider:
+        description: "claude | openai | gemini | all"
+        default: "claude"
+      prompt:
+        description: "Prompt file"
+        default: "prompts/daily-news.md"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prompts-schedulers
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r prompts-schedulers/requirements.txt
+        working-directory: .
+
+      - name: Pick task
+        id: task
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "provider=${{ inputs.provider }}" >> "$GITHUB_OUTPUT"
+            echo "prompt=${{ inputs.prompt }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 11 * * 5" ]; then
+            echo "provider=all" >> "$GITHUB_OUTPUT"
+            echo "prompt=prompts/weekly-review.md" >> "$GITHUB_OUTPUT"
+          else
+            echo "provider=claude" >> "$GITHUB_OUTPUT"
+            echo "prompt=prompts/daily-news.md" >> "$GITHUB_OUTPUT"
+          fi
+
+      - run: python run_task.py "${{ steps.task.outputs.provider }}" "${{ steps.task.outputs.prompt }}"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-5-5' }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outputs-${{ github.run_id }}
+          path: prompts-schedulers/outputs/

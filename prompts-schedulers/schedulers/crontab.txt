@@ -1,0 +1,12 @@
+# Add these lines with:  crontab -e
+# Format: minute hour day-of-month month day-of-week  command
+# Times are your Mac's local time. The Mac must be awake.
+
+# Daily news: every day at 07:30
+30 7 * * * cd /Users/nazmul/Desktop/Scheduled_Tasks/prompts-schedulers && /Users/nazmul/.local/bin/python3 run_task.py claude prompts/daily-news.md >> outputs/cron.log 2>&1
+
+# Daily learning: weekdays at 20:00
+0 20 * * 1-5 cd /Users/nazmul/Desktop/Scheduled_Tasks/prompts-schedulers && /Users/nazmul/.local/bin/python3 run_task.py claude prompts/daily-learning.md >> outputs/cron.log 2>&1
+
+# Weekly review: Fridays at 17:00, run on all three providers
+0 17 * * 5 cd /Users/nazmul/Desktop/Scheduled_Tasks/prompts-schedulers && /Users/nazmul/.local/bin/python3 run_task.py all prompts/weekly-review.md >> outputs/cron.log 2>&1
